@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Focus Matrix Tracker</title>
+<style>
+  :root {
+    --bg: #0a0e17;
+    --surface: #111827;
+    --surface2: #1a2235;
+    --border: #1e293b;
+    --accent: #6366f1;
+    --accent-glow: rgba(99,102,241,0.3);
+    --text: #e2e8f0;
+    --text-dim: #64748b;
+    --success: #22c55e;
+    --warning: #f59e0b;
+    --danger: #ef4444;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  header {
+    width: 100%;
+    padding: 20px 30px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  header h1 {
+    font-size: 1.3rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, var(--accent), #a78bfa);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  header .date-display {
+    font-size: 0.85rem;
+    color: var(--text-dim);
+  }
+  main {
+    width: 100%;
+    max-width: 800px;
+    padding: 30px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 30px;
+  }
+
+  /* Timer Section */
+  .timer-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 40px 30px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+  }
+  .mode-tabs {
+    display: flex;
+    gap: 8px;
+    background: var(--surface2);
+    border-radius: 10px;
+    padding: 4px;
+  }
+  .mode-tab {
+    padding: 8px 20px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-dim);
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .mode-tab.active {
+    background: var(--accent);
+    color: #fff;
+    box-shadow: 0 2px 12px var(--accent-glow);
+  }
+  .mode-tab:hover:not(.active) { color: var(--text); }
+
+  .timer-display {
+    font-size: 5rem;
+    font-weight: 200;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -2px;
+    line-height: 1;
+  }
+  .timer-display.running { color: var(--accent); text-shadow: 0 0 40px var(--accent-glow); }
+  .timer-display.finished { color: var(--success); animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.6} }
+
+  .timer-controls {
+    display: flex;
+    gap: 12px;
+  }
+  .btn {
+    padding: 12px 32px;
+    border: none;
+    border-radius: 10px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+    box-shadow: 0 4px 16px var(--accent-glow);
+  }
+  .btn-primary:hover { background: #5558e0; transform: translateY(-1px); }
+  .btn-secondary {
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover { background: var(--border); }
+  .btn-danger {
+    background: transparent;
+    color: var(--danger);
+    border: 1px solid var(--danger);
+  }
+  .btn-danger:hover { background: rgba(239,68,68,0.1); }
+
+  .session-label {
+    font-size: 0.9rem;
+    color: var(--text-dim);
+  }
+  .session-label span { color: var(--accent); font-weight: 600; }
+
+  /* Stats Row */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+  }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    text-align: center;
+  }
+  .stat-value {
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .stat-label {
+    font-size: 0.72rem;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-top: 4px;
+  }
+
+  /* Matrix Section */
+  .matrix-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+  }
+  .section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+  .section-title {
+    font-size: 1rem;
+    font-weight: 600;
+  }
+  .section-subtitle {
+    font-size: 0.78rem;
+    color: var(--text-dim);
+  }
+  .matrix-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 6px;
+  }
+  .matrix-cell {
+    aspect-ratio: 1;
+    border-radius: 6px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    transition: all 0.3s;
+    cursor: default;
+    position: relative;
+  }
+  .matrix-cell:hover { border-color: var(--accent); }
+  .matrix-cell.level-1 { background: rgba(99,102,241,0.15); border-color: rgba(99,102,241,0.3); }
+  .matrix-cell.level-2 { background: rgba(99,102,241,0.3); border-color: rgba(99,102,241,0.5); }
+  .matrix-cell.level-3 { background: rgba(99,102,241,0.5); border-color: rgba(99,102,241,0.7); }
+  .matrix-cell.level-4 { background: var(--accent); border-color: var(--accent); }
+  .matrix-cell.today { box-shadow: 0 0 0 2px var(--warning); }
+  .matrix-cell .tooltip {
+    display: none;
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 0.7rem;
+    white-space: nowrap;
+    z-index: 10;
+  }
+  .matrix-cell:hover .tooltip { display: block; }
+
+  .matrix-legend {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    justify-content: flex-end;
+  }
+  .legend-label { font-size: 0.72rem; color: var(--text-dim); }
+  .legend-cell {
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+  }
+  .legend-cell.l1 { background: rgba(99,102,241,0.15); }
+  .legend-cell.l2 { background: rgba(99,102,241,0.3); }
+  .legend-cell.l3 { background: rgba(99,102,241,0.5); }
+  .legend-cell.l4 { background: var(--accent); }
+
+  /* History */
+  .history-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+  }
+  .history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 200px;
+    overflow-y: auto;
+  }
+  .history-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 14px;
+    background: var(--surface2);
+    border-radius: 8px;
+    font-size: 0.85rem;
+  }
+  .history-item .mode-tag {
+    font-size: 0.7rem;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-weight: 600;
+    text-transform: uppercase;
+  }
+  .mode-tag.focus { background: rgba(99,102,241,0.2); color: var(--accent); }
+  .mode-tag.short { background: rgba(34,197,94,0.2); color: var(--success); }
+  .mode-tag.long { background: rgba(245,158,11,0.2); color: var(--warning); }
+  .history-item .duration { color: var(--text-dim); font-size: 0.78rem; }
+  .history-item .time-ago { color: var(--text-dim); font-size: 0.72rem; }
+
+  .empty-state {
+    text-align: center;
+    padding: 20px;
+    color: var(--text-dim);
+    font-size: 0.85rem;
+  }
+
+  /* Settings */
+  .settings-row {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .setting-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .setting-item label {
+    font-size: 0.75rem;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .setting-item input {
+    width: 80px;
+    padding: 6px 10px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-size: 0.85rem;
+    text-align: center;
+  }
+  .setting-item input:focus { outline: none; border-color: var(--accent); }
+
+  .settings-toggle {
+    align-self: flex-end;
+    padding: 6px 14px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text-dim);
+    font-size: 0.78rem;
+    cursor: pointer;
+  }
+  .settings-toggle:hover { color: var(--text); }
+
+  /* Notification */
+  .notification {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    padding: 14px 24px;
+    background: var(--surface);
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    font-size: 0.85rem;
+    z-index: 100;
+    animation: slideIn 0.3s ease, fadeOut 0.3s ease 2.7s forwards;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+  }
+  @keyframes slideIn { from { transform: translateX(100%); opacity:0 } to { transform: translateX(0); opacity:1 } }
+  @keyframes fadeOut { to { opacity:0; transform: translateY(-10px); } }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  @media (max-width: 600px) {
+    .timer-display { font-size: 3.5rem; }
+    .stats-row { grid-template-columns: repeat(2, 1fr); }
+    .matrix-grid { gap: 4px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⬡ Focus Matrix Tracker</h1>
+  <div class="date-display" id="dateDisplay"></div>
+</header>
+
+<main>
+  <!-- Timer -->
+  <div class="timer-card">
+    <div class="mode-tabs">
+      <button class="mode-tab active" data-mode="focus" data-duration="25">Focus</button>
+      <button class="mode-tab" data-mode="short" data-duration="5">Short Break</button>
+      <button class="mode-tab" data-mode="long" data-duration="15">Long Break</button>
+    </div>
+    <div class="timer-display" id="timerDisplay">25:00</div>
+    <div class="session-label">Session <span id="sessionNum">1</span> today · <span id="totalToday">0</span> completed</div>
+    <div class="timer-controls">
+      <button class="btn btn-primary" id="btnStart">▶ Start</button>
+      <button class="btn btn-secondary" id="btnPause" style="display:none">⏸ Pause</button>
+      <button class="btn btn-danger" id="btnReset">↺ Reset</button>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-value" id="statToday">0</div>
+      <div class="stat-label">Today</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="statWeek">0</div>
+      <div class="stat-label">This Week</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="statStreak">0</div>
+      <div class="stat-label">Day Streak</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="statMinutes">0</div>
+      <div class="stat-label">Minutes</div>
+    </div>
+  </div>
+
+  <!-- Matrix -->
+  <div class="matrix-section">
+    <div class="section-header">
+      <div>
+        <div class="section-title">Activity Matrix</div>
+        <div class="section-subtitle">Last 8 weeks of focus sessions</div>
+      </div>
+    </div>
+    <div class="matrix-grid" id="matrixGrid"></div>
+    <div class="matrix-legend">
+      <span class="legend-label">Less</span>
+      <div class="legend-cell"></div>
+      <div class="legend-cell l1"></div>
+      <div class="legend-cell l2"></div>
+      <div class="legend-cell l3"></div>
+      <div class="legend-cell l4"></div>
+      <span class="legend-label">More</span>
+    </div>
+  </div>
+
+  <!-- Settings -->
+  <div class="matrix-section">
+    <div class="section-header">
+      <div>
+        <div class="section-title">Timer Settings</div>
+        <div class="section-subtitle">Customize durations (minutes)</div>
+      </div>
+    </div>
+    <div class="settings-row">
+      <div class="setting-item">
+        <label>Focus</label>
+        <input type="number" id="setFocus" value="25" min="1" max="120">
+      </div>
+      <div class="setting-item">
+        <label>Short Break</label>
+        <input type="number" id="setShort" value="5" min="1" max="30">
+      </div>
+      <div class="setting-item">
+        <label>Long Break</label>
+        <input type="number" id="setLong" value="15" min="1" max="60">
+      </div>
+      <button class="settings-toggle" id="btnSaveSettings">Save Settings</button>
+    </div>
+  </div>
+
+  <!-- History -->
+  <div class="history-section">
+    <div class="section-header">
+      <div>
+        <div class="section-title">Recent Sessions</div>
+        <div class="section-subtitle">Your latest completed focus blocks</div>
+      </div>
+    </div>
+    <div class="history-list" id="historyList">
+      <div class="empty-state">No sessions yet. Start your first focus block!</div>
+    </div>
+  </div>
+</main>
+
+<script>
+(function() {
+  // State
+  let state = {
+    mode: 'focus',
+    duration: 25 * 60,
+    remaining: 25 * 60,
+    running: false,
+    interval: null,
+    sessions: [],
+    settings: { focus: 25, short: 5, long: 15 }
+  };
+
+  // Load from localStorage
+  function load() {
+    try {
+      const saved = localStorage.getItem('focusMatrix');
+      if (saved) {
+        const d = JSON.parse(saved);
+        state.sessions = d.sessions || [];
+        state.settings = d.settings || state.settings;
+      }
+    } catch(e) {}
+    updateSettingsUI();
+    renderAll();
+  }
+
+  function save() {
+    try {
+      localStorage.setItem('focusMatrix', JSON.stringify({
+        sessions: state.sessions,
+        settings: state.settings
+      }));
+    } catch(e) {}
+  }
+
+  // DOM refs
+  const $ = id => document.getElementById(id);
+
+  // Date
+  const now = new Date();
+  $('dateDisplay').textContent = now.toLocaleDateString('en-US', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+
+  // Format time
+  function fmtTime(s) {
+    const m = Math.floor(s / 60);
+    const sec = s % 60;
+    return String(m).padStart(2,'0') + ':' + String(sec).padStart(2,'0');
+  }
+
+  function fmtDuration(mins) {
+    if (mins < 60) return mins + 'm';
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return m > 0 ? h + 'h ' + m + 'm' : h + 'h';
+  }
+
+  function timeAgo(ts) {
+    const diff = Math.floor((Date.now() - ts) / 1000);
+    if (diff < 60) return 'just now';
+    if (diff < 3600) return Math.floor(diff/60) + 'm ago';
+    if (diff < 86400) return Math.floor(diff/3600) + 'h ago';
+    return Math.floor(diff/86400) + 'd ago';
+  }
+
+  function dateKey(d) {
+    return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  }
+
+  // Mode tabs
+  document.querySelectorAll('.mode-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      if (state.running) return;
+      document.querySelectorAll('.mode-tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      state.mode = tab.dataset.mode;
+      const mins = state.settings[state.mode];
+      state.duration = mins * 60;
+      state.remaining = mins * 60;
+      updateDisplay();
+    });
+  });
+
+  // Timer controls
+  $('btnStart').addEventListener('click', startTimer);
+  $('btnPause').addEventListener('click', pauseTimer);
+  $('btnReset').addEventListener('click', resetTimer);
+
+  function startTimer() {
+    if (state.running) return;
+    state.running = true;
+    $('btnStart').style.display = 'none';
+    $('btnPause').style.display = '';
+    $('timerDisplay').classList.add('running');
+    state.interval = setInterval(tick, 1000);
+  }
+
+  function pauseTimer() {
+    state.running = false;
+    clearInterval(state.interval);
+    $('btnStart').style.display = '';
+    $('btnPause').style.display = 'none';
+    $('timerDisplay').classList.remove('running');
+  }
+
+  function resetTimer() {
+    pauseTimer();
+    state.remaining = state.duration;
+    $('timerDisplay').classList.remove('finished');
+    updateDisplay();
+  }
+
+  function tick() {
+    state.remaining--;
+    updateDisplay();
+    if (state.remaining <= 0) {
+      completeSession();
+    }
+  }
+
+  function completeSession() {
+    pauseTimer();
+    state.remaining = 0;
+    updateDisplay();
+    $('timerDisplay').classList.add('finished');
+
+    // Play notification sound
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.frequency.value = 880;
+      gain.gain.value = 0.15;
+      osc.start();
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.8);
+      osc.stop(ctx.currentTime + 0.8);
+    } catch(e) {}
+
+    // Browser notification
+    if (Notification.permission === 'granted') {
+      new Notification('Focus Matrix', { body: state.mode === 'focus' ? 'Focus session complete! Take a break.' : 'Break is over. Ready for another session?' });
+    }
+
+    // Save session
+    const session = {
+      mode: state.mode,
+      duration: state.settings[state.mode],
+      timestamp: Date.now(),
+      date: dateKey(new Date())
+    };
+    state.sessions.push(session);
+    save();
+    renderAll();
+
+    showNotification(session.mode === 'focus' ? '✅ Focus session complete!' : '☕ Break finished!');
+
+    // Auto-advance
+    setTimeout(() => {
+      let nextMode;
+      if (state.mode === 'focus') {
+        const todayFocus = state.sessions.filter(s => s.mode === 'focus' && s.date === dateKey(new Date())).length;
+        nextMode = todayFocus % 4 === 0 ? 'long' : 'short';
+      } else {
+        nextMode = 'focus';
+      }
+      const tab = document.querySelector(`.mode-tab[data-mode="${nextMode}"]`);
+      if (tab) tab.click();
+      $('timerDisplay').classList.remove('finished');
+    }, 2000);
+  }
+
+  function updateDisplay() {
+    $('timerDisplay').textContent = fmtTime(state.remaining);
+  }
+
+  function showNotification(msg) {
+    const el = document.createElement('div');
+    el.className = 'notification';
+    el.textContent = msg;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 3000);
+  }
+
+  // Settings
+  function updateSettingsUI() {
+    $('setFocus').value = state.settings.focus;
+    $('setShort').value = state.settings.short;
+    $('setLong').value = state.settings.long;
+  }
+
+  $('btnSaveSettings').addEventListener('click', () => {
+    state.settings.focus = Math.max(1, Math.min(120, parseInt($('setFocus').value) || 25));
+    state.settings.short = Math.max(1, Math.min(30, parseInt($('setShort').value) || 5));
+    state.settings.long = Math.max(1, Math.min(60, parseInt($('setLong').value) || 15));
+    updateSettingsUI();
+    save();
+    // Update current tab if not running
+    if (!state.running) {
+      const tab = document.querySelector('.mode-tab.active');
+      if (tab) {
+        state.mode = tab.dataset.mode;
+        const mins = state.settings[state.mode];
+        state.duration = mins * 60;
+        state.remaining = mins * 60;
+        updateDisplay();
+      }
+    }
+    // Update tab labels
+    document.querySelector('[data-mode="focus"]').dataset.duration = state.settings.focus;
+    document.querySelector('[data-mode="short"]').dataset.duration = state.settings.short;
+    document.querySelector('[data-mode="long"]').dataset.duration = state.settings.long;
+    showNotification('Settings saved!');
+  });
+
+  // Render all
+  function renderAll() {
+    renderStats();
+    renderMatrix();
+    renderHistory();
+  }
+
+  function renderStats() {
+    const today = dateKey(new Date());
+    const todaySessions = state.sessions.filter(s => s.date === today && s.mode === 'focus');
+    $('sessionNum').textContent = todaySessions.length + 1;
+    $('totalToday').textContent = todaySessions.length;
+    $('statToday').textContent = todaySessions.length;
+
+    // Week
+    const weekAgo = new Date();
+    weekAgo.setDate(weekAgo.getDate() - 7);
+    const weekKey = dateKey(weekAgo);
+    const weekCount = state.sessions.filter(s => s.date >= weekKey && s.mode === 'focus').length;
+    $('statWeek').textContent = weekCount;
+
+    // Streak
+    let streak = 0;
+    const d = new Date();
+    while (true) {
+      const k = dateKey(d);
+      if (state.sessions.some(s => s.date === k && s.mode === 'focus')) {
+        streak++;
+        d.setDate(d.getDate() - 1);
+      } else {
+        break;
+      }
+    }
+    $('statStreak').textContent = streak;
+
+    // Total minutes
+    const totalMins = state.sessions.filter(s => s.mode === 'focus').reduce((a,s) => a + s.duration, 0);
+    $('statMinutes').textContent = fmtDuration(totalMins);
+  }
+
+  function renderMatrix() {
+    const grid = $('matrixGrid');
+    grid.innerHTML = '';
+    const today = new Date();
+    // Start from 55 days ago (11 weeks * 7 days minus 2 to align to Sunday-ish)
+    const start = new Date(today);
+    start.setDate(start.getDate() - 55);
+    // Align to Sunday
+    start.setDate(start.getDate() - start.getDay());
+
+    const counts = {};
+    state.sessions.forEach(s => {
+      if (s.mode === 'focus') {
+        counts[s.date] = (counts[s.date] || 0) + 1;
+      }
+    });
+
+    const maxCount = Math.max(1, ...Object.values(counts));
+
+    for (let i = 0; i < 56; i++) {
+      const d = new Date(start);
+      d.setDate(d.getDate() + i);
+      const key = dateKey(d);
+      const count = counts[key] || 0;
+      const level = count === 0 ? 0 : count <= maxCount * 0.25 ? 1 : count <= maxCount * 0.5 ? 2 : count <= maxCount * 0.75 ? 3 : 4;
+      const isToday = key === dateKey(today);
+      const isFuture = d > today;
+
+      const cell = document.createElement('div');
+      cell.className = 'matrix-cell' + (level ? ' level-' + level : '') + (isToday ? ' today' : '');
+      if (isFuture) cell.style.opacity = '0.3';
+
+      const tooltip = document.createElement('div');
+      tooltip.className = 'tooltip';
+      tooltip.textContent = d.toLocaleDateString('en-US',{month:'short',day:'num'}) + ' — ' + count + ' session' + (count !== 1 ? 's' : '');
+      cell.appendChild(tooltip);
+
+      grid.appendChild(cell);
+    }
+  }
+
+  function renderHistory() {
+    const list = $('historyList');
+    const recent = state.sessions.slice(-15).reverse();
+    if (recent.length === 0) {
+      list.innerHTML = '<div class="empty-state">No sessions yet. Start your first focus block!</div>';
+      return;
+    }
+    list.innerHTML = recent.map(s => {
+      const modeLabel = s.mode === 'focus' ? 'Focus' : s.mode === 'short' ? 'Short' : 'Long';
+      return `<div class="history-item">
+        <span class="mode-tag ${s.mode}">${modeLabel}</span>
+        <span class="duration">${s.duration} min</span>
+        <span class="time-ago">${timeAgo(s.timestamp)}</span>
+      </div>`;
+    }).join('');
+  }
+
+  // Request notification permission
+  if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission();
+  }
+
+  // Init
+  load();
+})();
+</script>
+</body>
+</html>
